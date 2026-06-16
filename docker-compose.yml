@@ -1,0 +1,13 @@
+version: "3.9"
+services:
+  kathair:
+    build: .
+    container_name: kathair
+    ports:
+      - "8055:8055"
+    env_file:
+      - .env
+    volumes:
+      - ./data/processed:/app/data/processed
+      - ./models:/app/models
+    restart: unless-stopped
