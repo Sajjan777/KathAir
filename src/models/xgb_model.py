@@ -64,19 +64,16 @@ def predict_next_days(model, last_rows, weather_forecast, n_days=7, live_pm25=No
                 stale historical lags.
     """
     pm25_history = list(last_rows['pm25'].values.astype(float))
-    base_date    = pd.to_datetime(last_rows.iloc[-1]['date']) + pd.Timedelta(days=1)
     today_date   = datetime.today().date()
-    today_dt     = pd.Timestamp(today_date)
+    tomorrow_dt  = pd.Timestamp(today_date) + pd.Timedelta(days=1)
 
-    # If historical data has a gap (sensor lag / API delay), skip forward to today
-    # so the forecast always starts from the current date, not a past date.
-    if base_date < today_dt:
-        base_date = today_dt
+    # Forecast always starts from tomorrow — today's live reading is already known.
+    base_date = pd.to_datetime(last_rows.iloc[-1]['date']) + pd.Timedelta(days=1)
+    if base_date <= pd.Timestamp(today_date):
+        base_date = tomorrow_dt
 
-    # Pre-inject: append live reading before loop so lag1 for day 0 = today's actual
-    if (live_pm25 is not None
-            and not np.isnan(float(live_pm25))
-            and base_date.date() == today_date):
+    # Pre-inject today's live reading so it becomes lag1 for the first forecast day.
+    if live_pm25 is not None and not np.isnan(float(live_pm25)):
         pm25_history.append(float(live_pm25))
 
     results = []

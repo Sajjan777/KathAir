@@ -396,6 +396,16 @@ def chart_layout(**kw):
     return base
 
 
+def error_fig(msg):
+    fig = go.Figure()
+    fig.add_annotation(text=f'⚠ {msg}', xref='paper', yref='paper',
+                       x=0.5, y=0.5, showarrow=False,
+                       font=dict(size=13, color=COLORS["aqi_usg"],
+                                 family='DM Mono, monospace'))
+    fig.update_layout(chart_layout())
+    return fig
+
+
 def get_model():
     try:
         return xgb_load()
@@ -667,13 +677,12 @@ def update_forecast(_):
     try:
         df = get_forecast_df()
     except Exception as e:
-        logger.error(f'Forecast error: {e}')
-        empty = go.Figure()
-        empty.update_layout(chart_layout())
-        err = html.Div('Error loading forecast',
+        import traceback; logger.error(f'Forecast error: {e}\n{traceback.format_exc()}')
+        ef = error_fig(str(e))
+        err = html.Div(f'Error: {e}',
                        style={'color': COLORS["aqi_usg"], 'padding': '20px',
                               'fontFamily': 'DM Mono, monospace'})
-        return empty, empty, err
+        return ef, ef, err
 
     labels = df['date'].dt.strftime('%a %b %d')
 
@@ -786,10 +795,8 @@ def update_historical(_):
     try:
         last90 = fetch_historical_aqi(years=2).tail(90).copy()
     except Exception as e:
-        logger.error(f'Historical error: {e}')
-        fig = go.Figure()
-        fig.update_layout(chart_layout())
-        return fig
+        import traceback; logger.error(f'Historical error: {e}\n{traceback.format_exc()}')
+        return error_fig(str(e))
 
     x_min = last90['date'].min()
     x_max = last90['date'].max()
@@ -843,9 +850,6 @@ def pm25_bar_colors(values):
     Input('forecast-interval', 'n_intervals'),
 )
 def update_patterns(_):
-    empty = go.Figure()
-    empty.update_layout(chart_layout())
-
     try:
         hist = fetch_historical_aqi(years=2).copy()
         hist['date']  = pd.to_datetime(hist['date'])
@@ -858,8 +862,9 @@ def update_patterns(_):
             9:  'Autumn', 10: 'Autumn', 11: 'Autumn',
         })
     except Exception as e:
-        logger.error(f'Pattern fetch error: {e}')
-        return empty, empty, empty
+        import traceback; logger.error(f'Pattern error: {e}\n{traceback.format_exc()}')
+        ef = error_fig(str(e))
+        return ef, ef, ef
 
     # ── monthly ───────────────────────────────────────────────────────────────
     MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun',
